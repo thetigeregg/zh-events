@@ -1,12 +1,6 @@
 import { SvelteSet } from "svelte/reactivity";
 import type { DateRangePreset, ViewMode } from "../types.js";
 
-// Filter chips (date range + category) default open on a wide viewport where
-// they don't cost much vertical space, and default collapsed behind a
-// "Filters" toggle on a narrow one, where a dozen-plus category chips would
-// push every event below the fold before the user sees anything.
-const MOBILE_BREAKPOINT_QUERY = "(max-width: 640px)";
-
 export const filters = $state({
   search: "",
   dateRange: "next7" as DateRangePreset,
@@ -16,11 +10,17 @@ export const filters = $state({
   // inherently a day-by-day listing, where grouping a recurring event across
   // its many days would fight the view's own purpose.
   groupRecurring: true,
-  filtersOpen: !window.matchMedia(MOBILE_BREAKPOINT_QUERY).matches,
+  // The filter chips render as an overlay above the event list, so they
+  // start closed on every viewport size rather than pre-covering the list.
+  filtersOpen: false,
 });
 
 export function toggleFilters() {
   filters.filtersOpen = !filters.filtersOpen;
+}
+
+export function closeFilters() {
+  filters.filtersOpen = false;
 }
 
 export function activeFilterCount(): number {

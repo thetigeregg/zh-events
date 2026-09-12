@@ -4,7 +4,7 @@
   import CategoryChips from "./lib/CategoryChips.svelte";
   import DateRangeChips from "./lib/DateRangeChips.svelte";
   import DepartureBoard from "./lib/DepartureBoard.svelte";
-  import { dateRangeFor, filters } from "./lib/filters.svelte.js";
+  import { closeFilters, dateRangeFor, filters } from "./lib/filters.svelte.js";
   import FiltersToggle from "./lib/FiltersToggle.svelte";
   import GroupToggle from "./lib/GroupToggle.svelte";
   import { isHidden } from "./lib/hidden.svelte.js";
@@ -24,8 +24,30 @@
   let loading = $state(true);
   let error = $state<string | null>(null);
   let page = $state<"events" | "hidden">("events");
+  let filtersPanelEl = $state<HTMLDivElement | null>(null);
+  let filtersToggleEl = $state<HTMLElement | null>(null);
 
   let visibleEvents = $derived(events.filter((e) => !isHidden(e)));
+
+  $effect(() => {
+    if (!filters.filtersOpen) return;
+
+    function onDocumentClick(event: MouseEvent) {
+      const target = event.target as Node;
+      if (filtersPanelEl?.contains(target) || filtersToggleEl?.contains(target)) return;
+      closeFilters();
+    }
+    function onKeydown(event: KeyboardEvent) {
+      if (event.key === "Escape") closeFilters();
+    }
+
+    document.addEventListener("click", onDocumentClick);
+    document.addEventListener("keydown", onKeydown);
+    return () => {
+      document.removeEventListener("click", onDocumentClick);
+      document.removeEventListener("keydown", onKeydown);
+    };
+  });
 
   onMount(() => {
     fetchCategories().then((r) => (categories = r.categories));
@@ -79,7 +101,7 @@
     {#if page === "events"}
       <div class="toolbar">
         <div class="search-wrap"><SearchBar /></div>
-        <FiltersToggle />
+        <div bind:this={filtersToggleEl}><FiltersToggle /></div>
       </div>
       <div class="view-row">
         <ViewToggle />
@@ -91,29 +113,31 @@
   {#if page === "hidden"}
     <HiddenEventsPage />
   {:else}
-    {#if filters.filtersOpen}
-      <div class="filters-panel">
-        <div class="filter-section">
-          <span class="filter-label">When</span>
-          <DateRangeChips />
+    <div class="content-area">
+      {#if filters.filtersOpen}
+        <div class="filters-panel" bind:this={filtersPanelEl}>
+          <div class="filter-section">
+            <span class="filter-label">When</span>
+            <DateRangeChips />
+          </div>
+          <div class="filter-section category-section">
+            <span class="filter-label">Category</span>
+            <CategoryChips {categories} />
+          </div>
         </div>
-        <div class="filter-section category-section">
-          <span class="filter-label">Category</span>
-          <CategoryChips {categories} />
-        </div>
+      {/if}
+
+      <div class="status">
+        {#if loading}Loading…{:else}{visibleEvents.length} events{/if}
+        {#if error}<span class="error">{error}</span>{/if}
       </div>
-    {/if}
 
-    <div class="status">
-      {#if loading}Loading…{:else}{visibleEvents.length} events{/if}
-      {#if error}<span class="error">{error}</span>{/if}
+      {#if filters.view === "board"}
+        <DepartureBoard events={visibleEvents} />
+      {:else}
+        <ImageGrid events={visibleEvents} />
+      {/if}
     </div>
-
-    {#if filters.view === "board"}
-      <DepartureBoard events={visibleEvents} />
-    {:else}
-      <ImageGrid events={visibleEvents} />
-    {/if}
   {/if}
 </main>
 
@@ -169,11 +193,23 @@
     align-items: center;
     gap: 0.6rem;
   }
+  .content-area {
+    position: relative;
+  }
   .filters-panel {
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    z-index: 15;
     display: flex;
     flex-direction: column;
     gap: 0.9rem;
-    margin-bottom: 1.2rem;
+    padding: 1rem;
+    background: var(--bg-elevated);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.18);
   }
   .filter-section {
     display: flex;
