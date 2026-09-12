@@ -1,11 +1,7 @@
-export type ThemeMode = "light" | "dark" | "auto";
+import { updateSettings } from "../api.js";
+import type { ThemeMode } from "../types.js";
 
-const STORAGE_KEY = "theme";
-
-function getStoredTheme(): ThemeMode {
-  const stored = localStorage.getItem(STORAGE_KEY);
-  return stored === "light" || stored === "dark" || stored === "auto" ? stored : "auto";
-}
+export type { ThemeMode };
 
 function applyTheme(mode: ThemeMode) {
   if (mode === "auto") {
@@ -15,14 +11,16 @@ function applyTheme(mode: ThemeMode) {
   }
 }
 
-export const theme = $state<{ mode: ThemeMode }>({ mode: getStoredTheme() });
+export const theme = $state<{ mode: ThemeMode }>({ mode: "auto" });
 
 export function setTheme(mode: ThemeMode) {
   theme.mode = mode;
-  localStorage.setItem(STORAGE_KEY, mode);
   applyTheme(mode);
+  void updateSettings({ theme: mode });
 }
 
-// Sync the DOM attribute on load too, in case the blocking inline script in
-// index.html didn't run (e.g. localStorage was unavailable at that point).
-applyTheme(theme.mode);
+// Called once by the settings bootstrap once the server value has loaded.
+export function hydrateTheme(mode: ThemeMode) {
+  theme.mode = mode;
+  applyTheme(mode);
+}

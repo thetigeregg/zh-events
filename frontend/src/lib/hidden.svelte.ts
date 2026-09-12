@@ -1,4 +1,5 @@
 import { SvelteMap } from "svelte/reactivity";
+import { updateSettings } from "../api.js";
 import type { EventItem } from "../types.js";
 
 // Hidden by (title, venue), not the raw event id — a recurring event's
@@ -16,26 +17,22 @@ export interface HiddenEventInfo {
   hiddenAt: string;
 }
 
-const STORAGE_KEY = "hiddenEvents";
-
 export function hiddenEventKey(event: Pick<EventItem, "title" | "venue">): string {
   return `${event.title}::${event.venue ?? ""}`;
 }
 
-function loadHidden(): [string, HiddenEventInfo][] {
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw) return [];
-    return Object.entries(JSON.parse(raw) as Record<string, HiddenEventInfo>);
-  } catch {
-    return [];
-  }
-}
-
-export const hiddenEvents = new SvelteMap<string, HiddenEventInfo>(loadHidden());
+export const hiddenEvents = new SvelteMap<string, HiddenEventInfo>();
 
 function persist() {
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(Object.fromEntries(hiddenEvents)));
+  void updateSettings({ hiddenEvents: Object.fromEntries(hiddenEvents) });
+}
+
+// Called once by the settings bootstrap once the server value has loaded.
+export function hydrateHiddenEvents(entries: Record<string, HiddenEventInfo>) {
+  hiddenEvents.clear();
+  for (const [key, value] of Object.entries(entries)) {
+    hiddenEvents.set(key, value);
+  }
 }
 
 export function isHidden(event: Pick<EventItem, "title" | "venue">): boolean {

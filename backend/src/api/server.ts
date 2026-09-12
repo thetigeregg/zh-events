@@ -5,6 +5,7 @@ import { registerEventsRoute } from "./routes/events.js";
 import { registerHealthRoute } from "./routes/health.js";
 import { registerImagesRoute } from "./routes/images.js";
 import { registerMetaRoute } from "./routes/meta.js";
+import { registerSettingsRoute } from "./routes/settings.js";
 
 declare module "fastify" {
   interface FastifyInstance {
@@ -29,6 +30,7 @@ export function buildServer(db: Database.Database) {
   registerCategoriesRoute(app);
   registerMetaRoute(app);
   registerImagesRoute(app);
+  registerSettingsRoute(app);
 
   return app;
 }

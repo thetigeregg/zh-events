@@ -43,3 +43,23 @@ export interface MetaResponse {
 export type ViewMode = "board" | "grid";
 
 export type DateRangePreset = "today" | "tomorrow" | "weekend" | "next7" | "next30" | "all";
+
+export interface HiddenEventInfo {
+  title: string;
+  translatedTitle: string | null;
+  venue: string | null;
+  imageUrl: string | null;
+  detailUrl: string;
+  firstShow: string;
+  hiddenAt: string;
+}
+
+export type ThemeMode = "light" | "dark" | "auto";
+
+export interface SettingsResponse {
+  theme: ThemeMode;
+  showTranslated: boolean;
+  hiddenEvents: Record<string, HiddenEventInfo>;
+}
+
+export type SettingsPatch = Partial<SettingsResponse>;

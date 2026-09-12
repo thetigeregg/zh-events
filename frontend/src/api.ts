@@ -1,4 +1,10 @@
-import type { CategoriesResponse, EventsResponse, MetaResponse } from "./types.js";
+import type {
+  CategoriesResponse,
+  EventsResponse,
+  MetaResponse,
+  SettingsPatch,
+  SettingsResponse,
+} from "./types.js";
 
 export interface EventsQuery {
   search?: string;
@@ -12,6 +18,16 @@ export interface EventsQuery {
 
 async function getJson<T>(url: string): Promise<T> {
   const res = await fetch(url);
+  if (!res.ok) throw new Error(`${url} failed: HTTP ${res.status}`);
+  return (await res.json()) as T;
+}
+
+async function putJson<T>(url: string, body: unknown): Promise<T> {
+  const res = await fetch(url, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
   if (!res.ok) throw new Error(`${url} failed: HTTP ${res.status}`);
   return (await res.json()) as T;
 }
@@ -35,4 +51,12 @@ export function fetchCategories(): Promise<CategoriesResponse> {
 
 export function fetchMeta(): Promise<MetaResponse> {
   return getJson("/api/meta");
+}
+
+export function fetchSettings(): Promise<SettingsResponse> {
+  return getJson("/api/settings");
+}
+
+export function updateSettings(patch: SettingsPatch): Promise<SettingsResponse> {
+  return putJson("/api/settings", patch);
 }

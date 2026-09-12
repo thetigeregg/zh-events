@@ -1,16 +1,15 @@
-const STORAGE_KEY = "showTranslated";
+import { updateSettings } from "../api.js";
 
-function getStoredShowTranslated(): boolean {
-  return localStorage.getItem(STORAGE_KEY) !== "false"; // default true
-}
-
-export const language = $state<{ showTranslated: boolean }>({
-  showTranslated: getStoredShowTranslated(),
-});
+export const language = $state<{ showTranslated: boolean }>({ showTranslated: true });
 
 export function toggleShowTranslated() {
   language.showTranslated = !language.showTranslated;
-  localStorage.setItem(STORAGE_KEY, String(language.showTranslated));
+  void updateSettings({ showTranslated: language.showTranslated });
+}
+
+// Called once by the settings bootstrap once the server value has loaded.
+export function hydrateShowTranslated(showTranslated: boolean) {
+  language.showTranslated = showTranslated;
 }
 
 export function displayTitle(event: { title: string; translatedTitle: string | null }): string {
