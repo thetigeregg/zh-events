@@ -27,6 +27,27 @@ export interface ApiEventDetail extends Omit<ApiEvent, "firstShow" | "schedules"
   occurrences: { date: string; schedule: string | null }[];
 }
 
+export interface Taste {
+  profile: string | null;
+  updatedAt: string | null;
+  feedback: {
+    title: string;
+    venue: string;
+    genres: string | null;
+    reaction: string;
+    note: string | null;
+    updatedAt: string;
+  }[];
+}
+
+export interface FeedbackInput {
+  guidleId?: number;
+  title?: string;
+  venue?: string;
+  reaction: string;
+  note?: string;
+}
+
 const PAGE_SIZE = 500; // the API's maximum
 const TIMEOUT_MS = 15_000;
 
@@ -37,12 +58,17 @@ export class EventsApi {
     this.baseUrl = baseUrl.replace(/\/+$/, "");
   }
 
-  private async get<T>(path: string): Promise<T> {
+  private async request<T>(path: string, putBody?: object): Promise<T> {
     let res: Response;
     try {
       res = await fetch(this.baseUrl + path, {
         signal: AbortSignal.timeout(TIMEOUT_MS),
         redirect: "error", // a redirect means a login page, not the API
+        ...(putBody && {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(putBody),
+        }),
       });
     } catch (err) {
       throw new Error(
@@ -50,7 +76,7 @@ export class EventsApi {
         { cause: err },
       );
     }
-    if (res.status === 404) throw new Error("Not found on the events server.");
+    if (res.status === 404) throw new Error("Not found on the events server. (If every call fails like this, the server needs updating.)");
     if (!res.ok) throw new Error(`Events server returned HTTP ${res.status} for ${path}`);
     return (await res.json()) as T;
   }
@@ -68,18 +94,30 @@ export class EventsApi {
         page: String(page),
         pageSize: String(PAGE_SIZE),
       });
-      const body = await this.get<{ events: ApiEvent[]; total: number }>(`/api/events?${params}`);
+      const body = await this.request<{ events: ApiEvent[]; total: number }>(`/api/events?${params}`);
       all.push(...body.events);
       if (body.events.length === 0 || all.length >= body.total) return all;
     }
   }
 
   async event(id: number): Promise<ApiEventDetail> {
-    return this.get<ApiEventDetail>(`/api/events/${id}`);
+    return this.request<ApiEventDetail>(`/api/events/${id}`);
   }
 
   async hiddenKeys(): Promise<Set<string>> {
-    const body = await this.get<{ hiddenEvents: Record<string, unknown> }>("/api/settings");
+    const body = await this.request<{ hiddenEvents: Record<string, unknown> }>("/api/settings");
     return new Set(Object.keys(body.hiddenEvents));
+  }
+
+  async taste(): Promise<Taste> {
+    return this.request<Taste>("/api/taste");
+  }
+
+  async saveProfile(profile: string): Promise<void> {
+    await this.request("/api/taste/profile", { profile });
+  }
+
+  async saveFeedback(feedback: FeedbackInput): Promise<{ title: string; cleared?: boolean }> {
+    return this.request("/api/taste/feedback", feedback);
   }
 }

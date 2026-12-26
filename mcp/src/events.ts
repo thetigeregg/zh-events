@@ -1,4 +1,4 @@
-import type { ApiDetails, ApiEvent, ApiEventDetail } from "./api.ts";
+import type { ApiDetails, ApiEvent, ApiEventDetail, Taste } from "./api.ts";
 
 export interface EventSummary {
   id: number;
@@ -147,4 +147,31 @@ export function formatDetail(event: ApiEventDetail): string {
     "",
     [d?.summary, d?.description].filter(Boolean).join("\n\n") || "No description available yet.",
   ].join("\n");
+}
+
+export function formatTaste(taste: Taste, hiddenKeys: Set<string>): string {
+  const lines = [
+    taste.profile
+      ? `Profile (updated ${taste.updatedAt?.slice(0, 10)}):\n${taste.profile}`
+      : "No taste profile yet. Still answer the user's question, then offer to set one up with two or three short questions.",
+  ];
+  if (taste.feedback.length > 0) {
+    lines.push(
+      "",
+      "Reactions to events, newest first:",
+      ...taste.feedback.map((f) => {
+        const about = [f.venue, f.genres].filter(Boolean).join(" | ");
+        return `- ${f.reaction}: ${f.title}${about ? ` (${about})` : ""}${f.note ? ` - "${f.note}"` : ""} [${f.updatedAt.slice(0, 10)}]`;
+      }),
+    );
+  }
+  // Only useful as a starting point; real preferences replace it.
+  if (!taste.profile && hiddenKeys.size > 0) {
+    lines.push(
+      "",
+      "Events the user hid in the web app (title::venue). Weak evidence: many were hidden just to tidy the list, so ask rather than assume dislikes:",
+      ...[...hiddenKeys].map((key) => `- ${key}`),
+    );
+  }
+  return lines.join("\n");
 }

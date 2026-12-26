@@ -3,7 +3,7 @@ import { test } from "node:test";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import type { ApiEvent, ApiEventDetail } from "./api.ts";
-import { addDays, collapse, formatDetail, formatEvent, matches, withWeekday, zurichNow } from "./events.ts";
+import { addDays, collapse, formatDetail, formatEvent, formatTaste, matches, withWeekday, zurichNow } from "./events.ts";
 import { createServer } from "./server.ts";
 
 const event = (over: Partial<ApiEvent> = {}): ApiEvent => ({
@@ -23,6 +23,9 @@ async function call(events: ApiEvent[], hidden: string[], args: Record<string, u
   const server = createServer({
     eventsBetween: async () => events,
     event: async () => assert.fail("not used"),
+    taste: async () => assert.fail("not used"),
+    saveProfile: async () => assert.fail("not used"),
+    saveFeedback: async () => assert.fail("not used"),
     hiddenKeys: async () => new Set(hidden),
   });
   const [a, b] = InMemoryTransport.createLinkedPair();
@@ -108,4 +111,18 @@ test("get_event output has the full description, and copes without one", () => {
   assert.match(text, /q=47\.1,8\.5/);
   assert.match(text, /Upcoming dates: Sat 2026-12-26 20:00 h/);
   assert.match(formatDetail({ ...full, details: null }), /No description available yet/);
+});
+
+test("taste output offers hidden events only until a profile exists", () => {
+  const feedback = [
+    { title: "Jam", venue: "Moods", genres: "Jazz", reaction: "loved", note: "great band", updatedAt: "2026-12-26T10:00:00Z" },
+  ];
+  const hidden = new Set(["Techno::Club"]);
+  const empty = formatTaste({ profile: null, updatedAt: null, feedback }, hidden);
+  assert.match(empty, /No taste profile yet/);
+  assert.match(empty, /- loved: Jam \(Moods \| Jazz\) - "great band" \[2026-12-26\]/);
+  assert.match(empty, /Techno::Club/);
+  const full = formatTaste({ profile: "Likes jazz", updatedAt: "2026-12-26T10:00:00Z", feedback }, hidden);
+  assert.match(full, /Likes jazz/);
+  assert.doesNotMatch(full, /Techno/);
 });
