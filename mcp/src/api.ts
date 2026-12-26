@@ -1,4 +1,15 @@
+// Scraped from the event's own page. Missing until the backend has fetched it.
+export interface ApiDetails {
+  genres: string | null;
+  summary: string | null;
+  description: string | null;
+  address: string | null;
+  price: string | null;
+  openingTimes: string | null;
+}
+
 export interface ApiEvent {
+  guidleId: number;
   title: string;
   translatedTitle: string | null;
   categories: string[];
@@ -7,6 +18,13 @@ export interface ApiEvent {
   schedules: string[];
   venue: string | null;
   advertisement: boolean;
+  details?: ApiDetails | null;
+}
+
+export interface ApiEventDetail extends Omit<ApiEvent, "firstShow" | "schedules"> {
+  lat: number | null;
+  lng: number | null;
+  occurrences: { date: string; schedule: string | null }[];
 }
 
 const PAGE_SIZE = 500; // the API's maximum
@@ -32,6 +50,7 @@ export class EventsApi {
         { cause: err },
       );
     }
+    if (res.status === 404) throw new Error("Not found on the events server.");
     if (!res.ok) throw new Error(`Events server returned HTTP ${res.status} for ${path}`);
     return (await res.json()) as T;
   }
@@ -45,6 +64,7 @@ export class EventsApi {
         from,
         to,
         group: "day",
+        details: "true",
         page: String(page),
         pageSize: String(PAGE_SIZE),
       });
@@ -52,6 +72,10 @@ export class EventsApi {
       all.push(...body.events);
       if (body.events.length === 0 || all.length >= body.total) return all;
     }
+  }
+
+  async event(id: number): Promise<ApiEventDetail> {
+    return this.get<ApiEventDetail>(`/api/events/${id}`);
   }
 
   async hiddenKeys(): Promise<Set<string>> {

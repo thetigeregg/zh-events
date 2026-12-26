@@ -2,11 +2,12 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
-import type { ApiEvent } from "./api.ts";
-import { addDays, collapse, formatEvent, matches, withWeekday, zurichNow } from "./events.ts";
+import type { ApiEvent, ApiEventDetail } from "./api.ts";
+import { addDays, collapse, formatDetail, formatEvent, matches, withWeekday, zurichNow } from "./events.ts";
 import { createServer } from "./server.ts";
 
 const event = (over: Partial<ApiEvent> = {}): ApiEvent => ({
+  guidleId: 1,
   title: "Jazznacht",
   translatedTitle: "Jazz Night",
   categories: ["Music"],
@@ -21,6 +22,7 @@ const event = (over: Partial<ApiEvent> = {}): ApiEvent => ({
 async function call(events: ApiEvent[], hidden: string[], args: Record<string, unknown>) {
   const server = createServer({
     eventsBetween: async () => events,
+    event: async () => assert.fail("not used"),
     hiddenKeys: async () => new Set(hidden),
   });
   const [a, b] = InMemoryTransport.createLinkedPair();
@@ -78,4 +80,32 @@ test("find_events pages and rejects bad ranges", async () => {
   assert.doesNotMatch((await call(events, [], { limit: 2, offset: 2 })).text, /Call again/);
   assert.ok((await call([], [], { from: "2026-12-26", to: "2026-12-25" })).isError);
   assert.ok((await call([], [], { from: "2026-13-40" })).isError);
+});
+
+const details = {
+  genres: "Jazz",
+  summary: null,
+  description: `Trio aus Bern. ${"x".repeat(300)}`,
+  address: "Moods, Schiffbaustrasse 6, 8005 Zurich",
+  price: "CHF 35.00",
+  openingTimes: "every Th 16:00 h\nevery Sa",
+};
+
+test("listings use page details when present and search them", () => {
+  const [e] = collapse([event({ details })]);
+  assert.ok(matches(e, "trio 8005"));
+  const text = formatEvent(e);
+  assert.match(text, /^- \[1\] Jazznacht \(English: Jazz Night\)\n  Moods, Schiffbaustrasse 6, 8005 Zurich \| Jazz \|/);
+  assert.match(text, /Runs: every Th 16:00 h; every Sa\n/);
+  assert.match(text, /Trio aus Bern.*…\n  Price: CHF 35\.00/);
+});
+
+test("get_event output has the full description, and copes without one", () => {
+  const { firstShow, schedules, ...rest } = event({ details });
+  const full: ApiEventDetail = { ...rest, lat: 47.1, lng: 8.5, occurrences: [{ date: firstShow, schedule: schedules[0] }] };
+  const text = formatDetail(full);
+  assert.match(text, /x{300}/);
+  assert.match(text, /q=47\.1,8\.5/);
+  assert.match(text, /Upcoming dates: Sat 2026-12-26 20:00 h/);
+  assert.match(formatDetail({ ...full, details: null }), /No description available yet/);
 });

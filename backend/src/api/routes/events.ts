@@ -17,6 +17,12 @@ const querySchema = z.object({
   // (opt-in via the frontend's "group recurring events" toggle, since some
   // people do want to scan every date).
   group: z.enum(["day", "event"]).default("day"),
+  // Adds the scraped detail-page fields (used by the MCP server). Opt-in to
+  // keep the web app's payload small.
+  details: z
+    .enum(["true", "false"])
+    .optional()
+    .transform((v) => v === "true"),
   page: z.coerce.number().int().min(1).default(1),
   pageSize: z.coerce.number().int().min(1).max(500).default(100),
 });
@@ -210,6 +216,16 @@ export function registerEventsRoute(app: FastifyInstance) {
         lat: row.lat,
         lng: row.lng,
         advertisement: Boolean(row.advertisement),
+      }));
+    }
+
+    if (q.details) {
+      const getDetails = app.db.prepare(
+        `SELECT genres, summary, description, address, price, opening_times AS openingTimes FROM event_details WHERE title = ? AND venue = ?`,
+      );
+      events = (events as { title: string; venue: string | null }[]).map((event) => ({
+        ...event,
+        details: getDetails.get(event.title, event.venue ?? "") ?? null,
       }));
     }
 

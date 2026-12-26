@@ -20,6 +20,7 @@ export const config = {
   timezone: process.env.TZ ?? "Europe/Zurich",
   refreshIntervalDays: intFromEnv("REFRESH_INTERVAL_DAYS", 1),
   guidlePageDelayMs: intFromEnv("GUIDLE_PAGE_DELAY_MS", 300),
+  detailPageDelayMs: intFromEnv("DETAIL_PAGE_DELAY_MS", 500),
   language: process.env.LANGUAGE ?? "en",
   deeplApiKey: process.env.DEEPL_API_KEY || null,
   deeplBatchDelayMs: intFromEnv("DEEPL_BATCH_DELAY_MS", 300),

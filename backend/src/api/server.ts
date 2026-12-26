@@ -1,6 +1,7 @@
 import Fastify from "fastify";
 import type Database from "better-sqlite3";
 import { registerCategoriesRoute } from "./routes/categories.js";
+import { registerEventDetailRoute } from "./routes/event-detail.js";
 import { registerEventsRoute } from "./routes/events.js";
 import { registerHealthRoute } from "./routes/health.js";
 import { registerImagesRoute } from "./routes/images.js";
@@ -27,6 +28,7 @@ export function buildServer(db: Database.Database) {
 
   registerHealthRoute(app);
   registerEventsRoute(app);
+  registerEventDetailRoute(app);
   registerCategoriesRoute(app);
   registerMetaRoute(app);
   registerImagesRoute(app);

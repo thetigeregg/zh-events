@@ -1,6 +1,7 @@
-import type { ApiEvent } from "./api.ts";
+import type { ApiDetails, ApiEvent, ApiEventDetail } from "./api.ts";
 
 export interface EventSummary {
+  id: number;
   title: string;
   translatedTitle: string | null;
   venue: string | null;
@@ -8,9 +9,11 @@ export interface EventSummary {
   url: string;
   advertisement: boolean;
   dates: { date: string; times: string[] }[];
+  details: ApiDetails | null;
 }
 
 const MAX_DATES_SHOWN = 6;
+const MAX_SUMMARY_LENGTH = 200;
 
 // Must match hiddenEventKey in frontend/src/lib/hidden.svelte.ts.
 export function eventKey(event: { title: string; venue: string | null }): string {
@@ -25,6 +28,7 @@ export function collapse(events: ApiEvent[]): EventSummary[] {
     let summary = byKey.get(key);
     if (!summary) {
       summary = {
+        id: e.guidleId,
         title: e.title,
         translatedTitle: e.translatedTitle,
         venue: e.venue,
@@ -32,6 +36,7 @@ export function collapse(events: ApiEvent[]): EventSummary[] {
         url: e.detailUrl,
         advertisement: e.advertisement,
         dates: [],
+        details: e.details ?? null,
       };
       byKey.set(key, summary);
     }
@@ -44,7 +49,17 @@ export function collapse(events: ApiEvent[]): EventSummary[] {
 
 export function matches(event: EventSummary, query?: string, categories?: string[]): boolean {
   if (query) {
-    const haystack = [event.title, event.translatedTitle, event.venue, ...event.categories]
+    const { genres, summary, description, address } = event.details ?? {};
+    const haystack = [
+      event.title,
+      event.translatedTitle,
+      event.venue,
+      ...event.categories,
+      genres,
+      summary,
+      description,
+      address,
+    ]
       .join(" ")
       .toLowerCase();
     if (!query.toLowerCase().split(/\s+/).every((word) => haystack.includes(word))) return false;
@@ -75,19 +90,61 @@ export function zurichNow(now = new Date()): { date: string; time: string } {
   };
 }
 
-export function formatEvent(event: EventSummary): string {
+function shorten(text: string): string {
+  const line = text.replace(/\s+/g, " ").trim();
+  return line.length > MAX_SUMMARY_LENGTH ? `${line.slice(0, MAX_SUMMARY_LENGTH - 1).trimEnd()}…` : line;
+}
+
+function heading(event: Pick<EventSummary, "title" | "translatedTitle" | "advertisement">): string {
   const translated =
     event.translatedTitle && event.translatedTitle !== event.title
       ? ` (English: ${event.translatedTitle})`
       : "";
+  return `${event.title}${translated}${event.advertisement ? " [sponsored]" : ""}`;
+}
+
+export function formatEvent(event: EventSummary): string {
   const dates = event.dates
     .slice(0, MAX_DATES_SHOWN)
     .map((d) => [withWeekday(d.date), d.times.join(", ")].filter(Boolean).join(" "));
   const more = event.dates.length - MAX_DATES_SHOWN;
   if (more > 0) dates.push(`+${more} more dates in range`);
+  const d = event.details;
+  // The address already starts with the venue name when it has one.
+  const place = d?.address ?? event.venue ?? "venue unknown";
+  const venue = event.venue && !place.includes(event.venue) ? `${event.venue}, ` : "";
+  const blurb = d?.summary ?? d?.description;
   return [
-    `- ${event.title}${translated}${event.advertisement ? " [sponsored]" : ""}`,
-    `  ${event.venue ?? "venue unknown"} | ${event.categories.join(", ")} | ${dates.join("; ")}`,
+    `- [${event.id}] ${heading(event)}`,
+    `  ${venue}${place} | ${d?.genres ?? event.categories.join(", ")} | ${dates.join("; ")}`,
+    // Ongoing and multi-day events: the dates above don't tell the whole story.
+    ...(d?.openingTimes && /daily|every| to /i.test(d.openingTimes)
+      ? [`  Runs: ${shorten(d.openingTimes.replace(/\n+/g, "; "))}`]
+      : []),
+    ...(blurb ? [`  ${shorten(blurb)}`] : []),
+    ...(d?.price ? [`  Price: ${shorten(d.price)}`] : []),
     `  ${event.url}`,
+  ].join("\n");
+}
+
+export function formatDetail(event: ApiEventDetail): string {
+  const d = event.details;
+  const dates = event.occurrences.map((o) => [withWeekday(o.date), o.schedule].filter(Boolean).join(" "));
+  const fields: [string, string | null | undefined][] = [
+    ["Venue", event.venue],
+    ["Address", d?.address],
+    ["Map", event.lat && event.lng ? `https://www.google.com/maps?q=${event.lat},${event.lng}` : null],
+    ["Genres", d?.genres],
+    ["Categories", event.categories.join(", ")],
+    ["Upcoming dates", dates.join("; ") || "none"],
+    ["Schedule", d?.openingTimes?.replace(/\n+/g, "; ")],
+    ["Price", d?.price],
+    ["Page", event.detailUrl],
+  ];
+  return [
+    heading(event),
+    ...fields.filter(([, value]) => value).map(([name, value]) => `${name}: ${value}`),
+    "",
+    [d?.summary, d?.description].filter(Boolean).join("\n\n") || "No description available yet.",
   ].join("\n");
 }

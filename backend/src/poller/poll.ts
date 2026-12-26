@@ -1,6 +1,7 @@
 import path from "node:path";
 import type Database from "better-sqlite3";
 import { config } from "../config.js";
+import { syncEventDetails } from "../details/sync.js";
 import { fetchOffersCount, fetchSearchOffersPage } from "../guidle/client.js";
 import { MAX_PAGES, OFFERS_PER_PAGE } from "../guidle/constants.js";
 import type { GuidleOffer } from "../guidle/types.js";
@@ -179,5 +180,13 @@ export async function runPollCycle(db: Database.Database): Promise<{ success: bo
     { pagesFetched, eventsSeen: offers.length, eventsNew, eventsRemoved },
     "poll cycle completed",
   );
+
+  // After the events are committed, so a slow or failed details run never
+  // holds up or loses the event data itself.
+  try {
+    await syncEventDetails(db);
+  } catch (err) {
+    logger.warn({ err }, "event details sync failed, will retry next cycle");
+  }
   return { success: true };
 }
